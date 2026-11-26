@@ -23,6 +23,9 @@ export const DashboardView = {
     <div class="panel span-4" v-if="data"><div class="muted">开关数</div><p class="stat">{{ data.flags }}</p></div>
     <div class="panel span-4" v-if="data"><div class="muted">已生效</div><p class="stat">{{ data.active }}</p></div>
     <div class="panel span-4" v-if="data"><div class="muted">开放影子</div><p class="stat">{{ data.open_shadows }}</p></div>
+    <div class="panel span-4" v-if="data"><div class="muted">已同步远端令牌</div><p class="stat">{{ data.synced_flags }}</p></div>
+    <div class="panel span-4" v-if="data"><div class="muted">影子令牌草案</div><p class="stat">{{ data.shadow_draft_flags }}</p></div>
+    <div class="panel span-4" v-if="data"><div class="muted">生效但未同步（漂移）</div><p class="stat" :class="{'danger': data.drift_flags>0}">{{ data.drift_flags }}</p></div>
     <div class="panel span-6" v-if="data">
       <h2>状态分布</h2>
       <table><thead><tr><th>状态</th><th>数量</th></tr></thead>

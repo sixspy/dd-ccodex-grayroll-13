@@ -36,7 +36,9 @@ def test_list_flags_and_evaluate():
 def test_stubs_501():
     with TestClient(app) as client:
         headers = _login(client)
-        assert client.post("/api/stubs/remote-push/run", headers=headers, json={}).status_code == 501
+        # 远程推送空桩已接通：缺入参走 422 校验而非 501（成功/回滚口径见 remote_token_* 红测）
+        assert client.post("/api/stubs/remote-push/run", headers=headers, json={}).status_code == 422
+        # 实验平台桥接仍是未接通空桩
         assert client.post("/api/stubs/experiment-bridge/link", headers=headers, json={}).status_code == 501
 
 

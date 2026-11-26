@@ -27,12 +27,14 @@ export const FlagsView = {
     <div class="panel span-7">
       <h2>开关列表</h2>
       <table>
-        <thead><tr><th>键</th><th>标题</th><th>状态</th><th>负责人</th></tr></thead>
+        <thead><tr><th>键</th><th>标题</th><th>状态</th><th>负责人</th><th>正式同步令牌</th><th>影子令牌草案</th></tr></thead>
         <tbody>
           <tr v-for="it in items" :key="it.id">
             <td><code>{{ it.key }}</code></td><td>{{ it.title }}</td>
             <td><span class="pill" :class="{'danger': it.status==='killed'}">{{ it.status_label || it.status }}</span></td>
             <td>{{ it.owner }}</td>
+            <td><code v-if="it.sync_token">{{ it.sync_token }}</code><span v-else class="muted">空（未与远端同步）</span></td>
+            <td><code v-if="it.shadow_sync_token">{{ it.shadow_sync_token }}</code><span v-else class="muted">-</span></td>
           </tr>
         </tbody>
       </table>

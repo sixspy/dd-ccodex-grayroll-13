@@ -22,6 +22,15 @@ def dashboard(authorization: str | None = Header(default=None)):
             "SELECT COUNT(*) c FROM release_shadows WHERE status='open'"
         ).fetchone()["c"]
         overrides = conn.execute("SELECT COUNT(*) c FROM overrides WHERE active=1").fetchone()["c"]
+        synced_flags = conn.execute(
+            "SELECT COUNT(*) c FROM flags WHERE sync_token IS NOT NULL AND sync_token <> ''"
+        ).fetchone()["c"]
+        shadow_draft_flags = conn.execute(
+            "SELECT COUNT(*) c FROM flags WHERE shadow_sync_token IS NOT NULL AND shadow_sync_token <> ''"
+        ).fetchone()["c"]
+        drift_flags = conn.execute(
+            "SELECT COUNT(*) c FROM flags WHERE status='active' AND (sync_token IS NULL OR sync_token='')"
+        ).fetchone()["c"]
         by_status = [
             {
                 "status": r["status"],
@@ -43,6 +52,9 @@ def dashboard(authorization: str | None = Header(default=None)):
         "releases": releases,
         "open_shadows": shadows,
         "active_overrides": overrides,
+        "synced_flags": synced_flags,
+        "shadow_draft_flags": shadow_draft_flags,
+        "drift_flags": drift_flags,
         "by_status": by_status,
         "recent": recent,
     }

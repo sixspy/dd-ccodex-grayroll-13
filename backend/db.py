@@ -23,9 +23,13 @@ PRODUCT_META = {
 
 def connect() -> sqlite3.Connection:
     DATA.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=5)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    # WAL：读者不阻塞于写事务，互斥锁行在持锁连接写期间对其他连接可见，
+    # 否则并发会话读不到已提交的锁，会无锁双成。
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")
     return conn
 
 
@@ -43,6 +47,8 @@ CREATE TABLE IF NOT EXISTS flags(
   description TEXT NOT NULL DEFAULT '',
   owner TEXT NOT NULL,
   status TEXT NOT NULL,
+  sync_token TEXT NOT NULL DEFAULT '',
+  shadow_sync_token TEXT NOT NULL DEFAULT '',
   created_at REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS cohorts(
@@ -140,6 +146,7 @@ CREATE TABLE IF NOT EXISTS change_history(
   action TEXT NOT NULL,
   detail TEXT NOT NULL,
   actor TEXT NOT NULL,
+  token_record_id INTEGER,
   created_at REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS audit_log(
@@ -177,6 +184,16 @@ CREATE TABLE IF NOT EXISTS rollout_schedules(
 CREATE TABLE IF NOT EXISTS remote_push_stub(
   id INTEGER PRIMARY KEY,
   note TEXT NOT NULL DEFAULT '远程配置推送空桩未接通'
+);
+CREATE TABLE IF NOT EXISTS remote_push_tokens(
+  id INTEGER PRIMARY KEY,
+  flag_id INTEGER NOT NULL REFERENCES flags(id),
+  env_id INTEGER NOT NULL REFERENCES environments(id),
+  sync_token TEXT NOT NULL,
+  path_mode TEXT NOT NULL,
+  confirmed INTEGER NOT NULL DEFAULT 0,
+  created_at REAL NOT NULL,
+  created_by TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS experiment_bridge_stub(
   id INTEGER PRIMARY KEY,
@@ -279,8 +296,21 @@ def seed(conn: sqlite3.Connection) -> None:
     conn.execute("INSERT INTO experiment_bridge_stub(id, note) VALUES(1, ?)", ("实验平台桥接空桩未接通",))
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    """对已存在的库补列/补表，旧库不删数据。"""
+    have = {r["name"] for r in conn.execute("PRAGMA table_info(flags)").fetchall()}
+    if "sync_token" not in have:
+        conn.execute("ALTER TABLE flags ADD COLUMN sync_token TEXT NOT NULL DEFAULT ''")
+    if "shadow_sync_token" not in have:
+        conn.execute("ALTER TABLE flags ADD COLUMN shadow_sync_token TEXT NOT NULL DEFAULT ''")
+    hist_cols = {r["name"] for r in conn.execute("PRAGMA table_info(change_history)").fetchall()}
+    if "token_record_id" not in hist_cols:
+        conn.execute("ALTER TABLE change_history ADD COLUMN token_record_id INTEGER")
+
+
 def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        _migrate(conn)
         seed(conn)
         conn.commit()

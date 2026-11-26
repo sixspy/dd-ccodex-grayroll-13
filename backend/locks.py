@@ -27,10 +27,14 @@ def acquire(conn, key: str, holder: str) -> None:
         "ON CONFLICT(lock_key) DO UPDATE SET holder=excluded.holder, expires_at=excluded.expires_at",
         (key, holder, now + TTL),
     )
+    # 立即提交：锁必须对其他连接立即可见，否则并发会话会在锁释放后补票双成
+    conn.commit()
 
 
 def release(conn, key: str, holder: str) -> None:
     conn.execute("DELETE FROM row_locks WHERE lock_key=? AND holder=?", (key, holder))
+    # 锁删除立即落库，保证后续会话可见且不依赖调用方的事务收尾
+    conn.commit()
 
 
 @router.get("/contention")

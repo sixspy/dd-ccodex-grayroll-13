@@ -99,14 +99,15 @@ def evaluate(body: EvalIn, authorization: str | None = Header(default=None)):
 
 @router.get("/board")
 def eval_board(authorization: str | None = Header(default=None)):
-    """总览：各环境正式规则摘要。"""
+    """总览：各环境正式规则摘要，并带最新已确认远端同步令牌（影子草案不进正式板）。"""
     current_user(authorization)
     with connect() as conn:
         rows = [
             dict(r)
             for r in conn.execute(
                 """
-                SELECT f.key AS flag_key, f.status, e.code AS env_code, r.kind, r.percent, r.version, r.cohort_id
+                SELECT f.key AS flag_key, f.status, e.code AS env_code, r.kind, r.percent,
+                       r.version, r.cohort_id, f.sync_token AS sync_token
                 FROM flag_rules r
                 JOIN flags f ON f.id=r.flag_id
                 JOIN environments e ON e.id=r.env_id
@@ -115,6 +116,8 @@ def eval_board(authorization: str | None = Header(default=None)):
                 """
             ).fetchall()
         ]
+        for r in rows:
+            r["sync_token"] = r["sync_token"] or None
         by_status = [
             dict(x)
             for x in conn.execute("SELECT status, COUNT(*) c FROM flags GROUP BY status").fetchall()
